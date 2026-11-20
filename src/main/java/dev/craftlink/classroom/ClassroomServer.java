@@ -48,11 +48,14 @@ public final class ClassroomServer {
                 .childOption(ChannelOption.TCP_NODELAY, true).childHandler(new ChannelInitializer<SocketChannel>() {
                     @Override protected void initChannel(SocketChannel channel) { channel.pipeline().addLast(new IdleStateHandler(5,0,0),new HttpServerCodec(),new HttpObjectAggregator(8192),new Handler(next, external)); }
                 }).bind(bind, requestedPort).sync().channel();
-            port = ((InetSocketAddress)listener.localAddress()).getPort(); hostIndex = 0; room = next; updateUrl(); status = "参加受付中";
+            port = ((InetSocketAddress)listener.localAddress()).getPort(); hostIndex = 0;
+            updateUrl(next); status = "参加受付中";
+            // Publish readiness only after the connection URL and listener are ready.
+            room = next;
         } catch (Exception failure) { stopInternal(); status = "起動失敗: " + failure.getClass().getSimpleName(); }
     }
-    public synchronized void nextAddress() { if (room != null && !hosts.isEmpty()) { hostIndex = (hostIndex + 1) % hosts.size(); updateUrl(); } }
-    private void updateUrl() { url = (externalUrl.isEmpty() ? "http://" + hosts.get(hostIndex) + ":" + port : externalUrl) + "/classroom.html#" + room.token(); }
+    public synchronized void nextAddress() { if (room != null && !hosts.isEmpty()) { hostIndex = (hostIndex + 1) % hosts.size(); updateUrl(room); } }
+    private void updateUrl(ClassroomRoom current) { url = (externalUrl.isEmpty() ? "http://" + hosts.get(hostIndex) + ":" + port : externalUrl) + "/classroom.html#" + current.token(); }
     public void stop() { lifecycle.execute(this::stopInternal); }
     private synchronized void stopInternal() {
         ClassroomRoom old = room; room = null; if (old != null) old.close();
